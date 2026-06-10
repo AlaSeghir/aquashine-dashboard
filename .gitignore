@@ -1,0 +1,11 @@
+.env
+src/_users.py
+__pycache__/
+*.pyc
+venv/
+*.egg-info/
+.streamlit/secrets.toml
+
+# editor temp files and one-off artifacts
+*.tmp.*
+xcopy_exclude.txt

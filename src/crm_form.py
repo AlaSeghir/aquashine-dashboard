@@ -1,0 +1,333 @@
+import streamlit as st
+from src.database import insert_deal, get_latest_company_info
+from src.loader import get_exchange_rates, convert_to_eur, CURRENCY_NORMALIZE
+
+
+def _prefill_idx(options, value):
+    """Index of value in options, or None (empty selectbox) if not present.
+    Lets a field start blank, but pre-fill when a returning customer is chosen."""
+    if value is not None and value in options:
+        return options.index(value)
+    return None
+
+SALESPEOPLE = ["Furkan Sönmez", "Cüneyt Kaya", "Nursena Ekinci", "Gülay Kaya"]
+
+STATUS_OPTIONS = [
+    "Teklif aşamasında",
+    "Müşteri değerlendirmesinde",
+    "Satış kazanıldı",
+    "Satış kaybedildi",
+    "İş iptal edildi",
+    "Proje aşamasında",
+]
+
+JOB_STATUS_OPTIONS = [
+    "Sıcak",
+    "Çok sıcak",
+    "İhale",
+    "Proje aşamasında",
+]
+
+CURRENCY_OPTIONS = ["EURO", "USD", "TRY"]
+SOURCE_OPTIONS = ["Mail", "Telefon", "Whatsapp", "Referans", "Diğer"]
+
+CATEGORY_OPTIONS = [
+    "Su Arıtma Ticari",
+    "Su Arıtma Endüstriyel",
+    "Su Arıtma Ekipmanlar",
+    "Atık Su Arıtma Paketler",
+    "Atık Su Arıtma Endüstriyel",
+    "Atık Su Arıtma Ekipmanlar",
+    "Atık Su Geri Kazanım",
+    "Gri Su / Yağmur Suyu Arıtma",
+    "Paket Tip Terfi Üniteleri",
+    "Kimyasal Dozaj Skidleri",
+    "Elektrik Otomasyon Sistemleri",
+    "Konteyner Tip Arıtma Sistemleri",
+    "SWAS",
+    "Evsel İçme Suyu Ters Ozmoz Sistemleri",
+    "Sarf Malzeme ve Yedekler",
+    "Periyodik Bakım",
+    "Servis",
+    "Diğer",
+]
+
+SECTOR_OPTIONS = [
+    "İLBANK",
+    "DSİ",
+    "Adalet Bakanlığı",
+    "TOKİ",
+    "Enerji Santralleri",
+    "US Projeleri",
+    "Genel Endüstri (Demir Çelik, Gıda, Liman VB)",
+    "Ulaştırma Bakanlığı",
+    "Sağlık Bakanlığı",
+    "MEB",
+    "Genel",
+]
+
+REGION_OPTIONS = ["Yurt İçi", "Yurt Dışı"]
+
+# Used only when region == "Yurt Dışı". Türkiye omitted (that's Yurt İçi).
+COUNTRY_OPTIONS = [
+    "—",
+    "Afganistan", "Almanya", "Amerika Birleşik Devletleri", "Andorra", "Angola",
+    "Antigua ve Barbuda", "Arjantin", "Arnavutluk", "Avustralya", "Avusturya",
+    "Azerbaycan", "Bahamalar", "Bahreyn", "Bangladeş", "Barbados", "Belçika",
+    "Belize", "Benin", "Beyaz Rusya", "Bhutan", "Birleşik Arap Emirlikleri",
+    "Birleşik Krallık", "Bolivya", "Bosna-Hersek", "Botsvana", "Brezilya",
+    "Brunei", "Bulgaristan", "Burkina Faso", "Burundi", "Cape Verde", "Cezayir",
+    "Cibuti", "Çad", "Çek Cumhuriyeti", "Çin", "Danimarka", "Doğu Timor",
+    "Dominik Cumhuriyeti", "Dominika", "Ekvador", "Ekvator Ginesi", "El Salvador",
+    "Endonezya", "Eritre", "Ermenistan", "Estonya", "Esvatini", "Etiyopya",
+    "Fas", "Fiji", "Fildişi Sahili", "Filipinler", "Filistin", "Finlandiya",
+    "Fransa", "Gabon", "Gambiya", "Gana", "Gine", "Gine-Bissau", "Granada",
+    "Guatemala", "Guyana", "Güney Afrika", "Güney Kore", "Güney Sudan",
+    "Gürcistan", "Haiti", "Hindistan", "Hırvatistan", "Hollanda", "Honduras",
+    "Irak", "İran", "İrlanda", "İspanya", "İsrail", "İsveç", "İsviçre", "İtalya",
+    "İzlanda", "Jamaika", "Japonya", "Kamboçya", "Kamerun", "Kanada", "Karadağ",
+    "Katar", "Kazakistan", "Kenya", "Kıbrıs", "Kırgızistan", "Kiribati",
+    "Kolombiya", "Komorlar", "Kongo Cumhuriyeti", "Kongo Demokratik Cumhuriyeti",
+    "Kosova", "Kosta Rika", "Kuveyt", "Kuzey Kore", "Kuzey Makedonya", "Küba",
+    "Laos", "Lesotho", "Letonya", "Liberya", "Libya", "Liechtenstein", "Litvanya",
+    "Lübnan", "Lüksemburg", "Macaristan", "Madagaskar", "Malavi", "Maldivler",
+    "Malezya", "Mali", "Malta", "Marshall Adaları", "Meksika", "Mısır",
+    "Mikronezya", "Moğolistan", "Moldova", "Monako", "Moritanya", "Mozambik",
+    "Myanmar", "Namibya", "Nauru", "Nepal", "Nijer", "Nijerya", "Nikaragua",
+    "Norveç", "Orta Afrika Cumhuriyeti", "Özbekistan", "Pakistan", "Palau",
+    "Panama", "Papua Yeni Gine", "Paraguay", "Peru", "Polonya", "Portekiz",
+    "Romanya", "Ruanda", "Rusya", "Saint Kitts ve Nevis", "Saint Lucia",
+    "Saint Vincent ve Grenadinler", "Samoa", "San Marino", "Sao Tome ve Principe",
+    "Senegal", "Seyşeller", "Sırbistan", "Sierra Leone", "Singapur", "Slovakya",
+    "Slovenya", "Solomon Adaları", "Somali", "Sri Lanka", "Sudan", "Surinam",
+    "Suriye", "Suudi Arabistan", "Şili", "Tacikistan", "Tanzanya", "Tayland",
+    "Tayvan", "Togo", "Tonga", "Trinidad ve Tobago", "Tunus", "Tuvalu",
+    "Türkmenistan", "Uganda", "Ukrayna", "Umman", "Uruguay", "Ürdün", "Vanuatu",
+    "Vatikan", "Venezuela", "Vietnam", "Yemen", "Yeni Zelanda", "Yunanistan",
+    "Zambiya", "Zimbabve",
+]
+
+TRANSLATIONS = {
+    "EN": {
+        "title": "➕ New Deal Entry",
+        "returning_customer": "🔁 Returning customer? (auto-fills company info — optional)",
+        "new_company": "— New / not listed —",
+        "choose": "Choose...",
+        "req_note": "Fields marked * are required.",
+        "phone_email_hint": "ℹ️ At least a phone number or an email is required.",
+        "error_missing": "❌ Please fill in the required fields:",
+        "error_phone_email": "❌ Please provide at least a phone number or an email.",
+        "salesperson": "👤 Salesperson",
+        "request_date": "📅 Request Date",
+        "quote_date": "📅 Quote Date",
+        "quotation_number": "🔢 Quotation Number",
+        "category": "🏷️ Category",
+        "category_other": "✏️ Other category (type here if you chose 'Diğer')",
+        "error_category_other": "❌ You selected 'Diğer' — please type the category.",
+        "client_firm": "🏢 Client Firm",
+        "sector": "🏭 Sector",
+        "region": "🌍 Region",
+        "country": "🗺️ Country (only if International)",
+        "requester": "👤 Requester Name",
+        "phone": "📞 Phone",
+        "email": "📧 Email",
+        "source": "📡 Source",
+        "request_summary": "📝 Request Summary",
+        "job_status": "🔥 Job Status",
+        "expected_close_date": "📅 Expected Close Date",
+        "quote_status": "📋 Quote Status",
+        "result_status": "✅ Result Status",
+        "sale_value": "💶 Sale Value",
+        "currency": "💱 Currency",
+        "file_location": "📁 File Location",
+        "notes": "📌 Notes",
+        "deadline_date": "⏰ Response Deadline (optional)",
+        "save": "💾 Save Deal",
+        "success": "✅ Deal saved successfully for",
+        "error_required": "❌ Quotation Number, Client Firm and Requester are required!",
+        "error_save": "❌ Error saving deal:",
+        "adding_for": "Adding deal for:",
+    },
+    "TR": {
+        "title": "➕ Yeni Satış Girişi",
+        "returning_customer": "🔁 Daha önce çalıştığımız firma? (firma bilgilerini otomatik doldurur — isteğe bağlı)",
+        "new_company": "— Yeni / listede yok —",
+        "choose": "Seçiniz...",
+        "req_note": "* ile işaretli alanlar zorunludur.",
+        "phone_email_hint": "ℹ️ En az telefon veya e-posta gereklidir.",
+        "error_missing": "❌ Lütfen zorunlu alanları doldurun:",
+        "error_phone_email": "❌ Lütfen en az telefon veya e-posta girin.",
+        "salesperson": "👤 Satış Temsilcisi",
+        "request_date": "📅 Talep Tarihi",
+        "quote_date": "📅 Teklif Tarihi",
+        "quotation_number": "🔢 Teklif Numarası",
+        "category": "🏷️ Kategori",
+        "category_other": "✏️ Diğer kategori ('Diğer' seçtiyseniz buraya yazın)",
+        "error_category_other": "❌ 'Diğer' seçtiniz — lütfen kategoriyi yazın.",
+        "client_firm": "🏢 Müşteri Firma",
+        "sector": "🏭 Sektör",
+        "region": "🌍 Bölge",
+        "country": "🗺️ Ülke (sadece Yurt Dışı ise)",
+        "requester": "👤 Talep Eden",
+        "phone": "📞 Telefon",
+        "email": "📧 E-posta",
+        "source": "📡 Kaynak",
+        "request_summary": "📝 Talep Özeti",
+        "job_status": "🔥 İş Durumu",
+        "expected_close_date": "📅 Tahmini Kapanış Tarihi",
+        "quote_status": "📋 Teklif Durumu",
+        "result_status": "✅ Sonuç Durumu",
+        "sale_value": "💶 Satış Değeri",
+        "currency": "💱 Para Birimi",
+        "file_location": "📁 Dosya Konumu",
+        "notes": "📌 Notlar",
+        "deadline_date": "⏰ Yanıt Son Tarihi (isteğe bağlı)",
+        "save": "💾 Satışı Kaydet",
+        "success": "✅ Satış başarıyla kaydedildi:",
+        "error_required": "❌ Teklif Numarası, Müşteri Firma ve Talep Eden zorunludur!",
+        "error_save": "❌ Satış kaydedilirken hata:",
+        "adding_for": "Satış ekleniyor:",
+    }
+}
+
+def show_crm_form(role="salesperson", full_name=None, lang="EN"):
+    T = TRANSLATIONS[lang]
+    st.subheader(T["title"])
+
+    # Returning-customer auto-fill. Placed OUTSIDE the form so selecting a
+    # company triggers a rerun and the form re-renders with that firm's info.
+    try:
+        profiles = get_latest_company_info()
+    except Exception:
+        profiles = {}
+    company_choices = [T["new_company"]] + sorted(profiles.keys())
+    chosen_company = st.selectbox(T["returning_customer"], company_choices)
+    pf = profiles.get(chosen_company, {})  # prefill dict; empty for a new company
+
+    # Defaults derived from the chosen company (blank when new)
+    d_firm = chosen_company if chosen_company != T["new_company"] else ""
+    d_requester = pf.get("requester") or ""
+    d_phone = pf.get("phone") or ""
+    d_email = pf.get("email") or ""
+    d_sector_i = _prefill_idx(SECTOR_OPTIONS, pf.get("sector"))
+    d_region_i = _prefill_idx(REGION_OPTIONS, pf.get("region"))
+    d_country_i = _prefill_idx(COUNTRY_OPTIONS, pf.get("country"))
+
+    st.caption(T["req_note"])
+
+    def _req(key):
+        return T[key] + " *"
+
+    with st.form("deal_form", clear_on_submit=False):
+        col1, col2 = st.columns(2)
+
+        with col1:
+            # Everyone — including managers/admin — can only create deals under
+            # their own name. No reassigning to another salesperson.
+            salesperson = full_name
+            st.info(f"{T['adding_for']} **{full_name}**")
+
+            quotation_number_input = st.text_input(_req("quotation_number"), max_chars=50)
+            category = st.selectbox(_req("category"), CATEGORY_OPTIONS, index=None, placeholder=T["choose"])
+            category_other = st.text_input(T["category_other"], max_chars=50)
+            request_date = st.date_input(_req("request_date"), value=None)
+            quote_date = st.date_input(_req("quote_date"), value=None)
+            client_firm = st.text_input(_req("client_firm"), value=d_firm, max_chars=200)
+            sector = st.selectbox(_req("sector"), SECTOR_OPTIONS, index=d_sector_i, placeholder=T["choose"])
+            region = st.selectbox(_req("region"), REGION_OPTIONS, index=d_region_i, placeholder=T["choose"])
+            country = st.selectbox(T["country"], COUNTRY_OPTIONS, index=d_country_i, placeholder=T["choose"])
+            requester = st.text_input(_req("requester"), value=d_requester, max_chars=100)
+            phone = st.text_input(T["phone"], value=d_phone, max_chars=30)
+            email = st.text_input(T["email"], value=d_email, max_chars=150)
+            st.caption(T["phone_email_hint"])
+            source = st.selectbox(T["source"], SOURCE_OPTIONS, index=None, placeholder=T["choose"])
+
+        with col2:
+            request_summary = st.text_area(T["request_summary"], max_chars=1000)
+            job_status = st.selectbox(_req("job_status"), JOB_STATUS_OPTIONS, index=None, placeholder=T["choose"])
+            expected_close_date = st.date_input(T["expected_close_date"], value=None)
+            quote_status = st.selectbox(_req("quote_status"), ["Teklif verildi", "Teklif verilmedi"], index=None, placeholder=T["choose"])
+            result_status = st.selectbox(_req("result_status"), STATUS_OPTIONS, index=None, placeholder=T["choose"])
+            deadline_date = st.date_input(T["deadline_date"], value=None)
+            sale_value = st.number_input(T["sale_value"], min_value=0.0, step=100.0, value=None)
+            currency = st.selectbox(T["currency"], CURRENCY_OPTIONS, index=None, placeholder=T["choose"])
+            file_location = st.text_input(T["file_location"], max_chars=500)
+            notes = st.text_area(T["notes"], max_chars=2000)
+
+        submitted = st.form_submit_button(T["save"])
+
+        if submitted:
+            # Mandatory fields — collect any that are missing and name them
+            checks = [
+                (not salesperson, T["salesperson"]),
+                (not quotation_number_input.strip(), T["quotation_number"]),
+                (category is None, T["category"]),
+                (request_date is None, T["request_date"]),
+                (quote_date is None, T["quote_date"]),
+                (not (client_firm or "").strip(), T["client_firm"]),
+                (sector is None, T["sector"]),
+                (region is None, T["region"]),
+                (region == "Yurt Dışı" and country in (None, "—"), T["country"]),
+                (not (requester or "").strip(), T["requester"]),
+                (job_status is None, T["job_status"]),
+                (quote_status is None, T["quote_status"]),
+                (result_status is None, T["result_status"]),
+            ]
+            missing = [label for bad, label in checks if bad]
+            if missing:
+                st.error(T["error_missing"] + " " + ", ".join(missing))
+                return
+
+            # At least one of phone / email
+            if not ((phone or "").strip() or (email or "").strip()):
+                st.error(T["error_phone_email"])
+                return
+
+            # "Diğer" (Other) → use the typed category instead
+            if category == "Diğer":
+                if not category_other.strip():
+                    st.error(T["error_category_other"])
+                    return
+                category = category_other.strip()
+
+            # Currency may be unselected; convert only when both are present
+            currency_norm = CURRENCY_NORMALIZE.get(str(currency).strip().upper(), currency) if currency else None
+            if currency and sale_value is not None:
+                sale_value_eur = convert_to_eur(sale_value, currency, get_exchange_rates())
+            else:
+                sale_value_eur = None
+
+            deal = {
+                "quotation_number": quotation_number_input.strip(),
+                "category": category,
+                "salesperson": salesperson,
+                "request_date": request_date,
+                "quote_date": quote_date,
+                "client_firm": client_firm,
+                "sector": sector,
+                "region": region,
+                "country": country if (region == "Yurt Dışı" and country not in (None, "—")) else None,
+                "requester": requester,
+                "phone": phone,
+                "email": email,
+                "source": source,
+                "request_summary": request_summary,
+                "job_status": job_status,
+                "expected_close_date": expected_close_date,
+                "deadline_date": deadline_date,
+                "quote_status": quote_status,
+                "result_status": result_status,
+                "sale_value": sale_value,
+                "currency": currency_norm,
+                "sale_value_eur": sale_value_eur,
+                "file_location": file_location,
+                "notes": notes,
+            }
+
+            try:
+                insert_deal(deal)
+            except Exception as e:
+                st.error(f"{T['error_save']} {e}")
+                return
+
+            st.success(f"{T['success']} {salesperson} — **{quotation_number_input.strip()}**")
