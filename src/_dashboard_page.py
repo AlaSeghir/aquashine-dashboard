@@ -12,6 +12,7 @@ TRANSLATIONS = {
         "title": "💧 Aquashine Sales Performance Dashboard",
         "salesperson": "👤 Salesperson",
         "time_period": "📅 Time Period",
+        "status_filter": "📋 Filter table by status",
         "all": "All",
         "periods": ["Daily", "Weekly", "Monthly", "Quarterly", "Yearly", "Specific Month"],
         "months_full": ["January","February","March","April","May","June","July","August","September","October","November","December"],
@@ -63,6 +64,7 @@ TRANSLATIONS = {
         "title": "💧 Aquashine Satış Performans Paneli",
         "salesperson": "👤 Satış Temsilcisi",
         "time_period": "📅 Zaman Periyodu",
+        "status_filter": "📋 Tabloyu duruma göre filtrele",
         "all": "Tümü",
         "periods": ["Günlük", "Haftalık", "Aylık", "Çeyreklik", "Yıllık", "Belirli Ay"],
         "months_full": ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"],
@@ -218,6 +220,12 @@ def show_dashboard(role, full_name):
     if filter_person:
         filtered = filtered[filtered["Salesperson"] == filter_person]
 
+    # Status filter — drills the Deal Breakdown table down to one status (table only)
+    _statuses = sorted(s for s in filtered["SONUÇLANDIRMA DURUMU"].dropna().unique() if str(s).strip())
+    _, _sf_col = st.columns(2)
+    with _sf_col:
+        selected_status = st.selectbox(T["status_filter"], [T["all"]] + _statuses)
+
     kpis = calculate_kpis(filtered)
 
     st.markdown("---")
@@ -227,22 +235,23 @@ def show_dashboard(role, full_name):
     c1.metric(T["total_leads"], kpis["Total Leads"])
     c2.metric(T["won_deals"], kpis["Won Deals"])
     c3.metric(T["conversion_rate"], f"{kpis['Conversion Rate']}%")
-    c4.metric(T["revenue"], f"€{kpis['Revenue (€)']:,.2f}")
-    c5.metric(T["avg_sale"], f"€{kpis['Avg Sale (€)']:,.2f}")
+    c4.metric(T["revenue"], f"€{kpis['Revenue (€)']:,.0f}")
+    c5.metric(T["avg_sale"], f"€{kpis['Avg Sale (€)']:,.0f}")
 
     st.markdown("---")
     c6, c7, c8, c9 = st.columns(4)
-    c6.metric(T["total_pipeline"], f"€{kpis['Total Pipeline (€)']:,.2f}")
+    c6.metric(T["total_pipeline"], f"€{kpis['Total Pipeline (€)']:,.0f}")
     c7.metric("💹 Revenue Conversion", f"{kpis['Revenue Conversion (%)']:.1f}%")
     margin_val = kpis.get("Margin %")
     profit_val = kpis.get("Profit (€)")
     c8.metric(T["margin"], f"{margin_val}%" if margin_val is not None else T["pending"])
-    c9.metric(T["profit"], f"€{profit_val:,.2f}" if profit_val is not None else T["pending"])
+    c9.metric(T["profit"], f"€{profit_val:,.0f}" if profit_val is not None else T["pending"])
 
     st.markdown("---")
     st.subheader(T["deal_breakdown"])
 
-    filtered_display = filtered.rename(columns={
+    table_df = filtered if selected_status == T["all"] else filtered[filtered["SONUÇLANDIRMA DURUMU"] == selected_status]
+    filtered_display = table_df.rename(columns={
         "TEKLİF TUTARI (EUR)": T["proposal_price"],
         "PARA BİRİMİ": T["proposal_unit"],
         "TEKLİF VERME TARİHİ": T["quote_date"],
@@ -265,6 +274,10 @@ def show_dashboard(role, full_name):
     for dc in [T["quote_date"], T["request_date"]]:
         if dc in tbl.columns:
             tbl[dc] = pd.to_datetime(tbl[dc], errors="coerce").dt.strftime('%Y-%m-%d').fillna("")
+    # Proposal price as whole euros (display only) — e.g. 16,261
+    if T["proposal_price"] in tbl.columns:
+        tbl[T["proposal_price"]] = pd.to_numeric(tbl[T["proposal_price"]], errors="coerce").apply(
+            lambda x: f"{x:,.0f}" if pd.notna(x) else "")
     render_table(tbl, max_height=400)
 
     st.markdown("---")
@@ -285,12 +298,16 @@ def show_dashboard(role, full_name):
             "TEKLİF TUTARI (EUR)": T["ax_revenue"],
             "Salesperson": T["ax_salesperson"],
         })
+        # Whole euros on the revenue chart (display only)
+        monthly_revenue[T["ax_revenue"]] = monthly_revenue[T["ax_revenue"]].round(0)
         fig1 = px.bar(
             monthly_revenue,
             x=T["ax_month"], y=T["ax_revenue"], color=T["ax_salesperson"],
             title=T["monthly_revenue"],
             category_orders={T["ax_month"]: sorted_months_rev},
         )
+        fig1.update_layout(yaxis_tickformat=",.0f")
+        fig1.update_traces(hovertemplate="%{y:,.0f} €")
         st.plotly_chart(fig1, use_container_width=True, config={"displayModeBar": True})
     else:
         st.info(T["no_won_deals"])

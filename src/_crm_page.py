@@ -345,5 +345,11 @@ def show_crm(role, full_name):
                     )
                     df = df[mask]
 
+            df = df.copy()
+            # Money columns as whole euros (display only) — e.g. 16,261
+            for _c in ("sale_value", "sale_value_eur", "cost_value_eur"):
+                if _c in df.columns:
+                    df[_c] = pd.to_numeric(df[_c], errors="coerce").apply(
+                        lambda x: f"{x:,.0f}" if pd.notna(x) else "")
             df_display = df.rename(columns=T["col_names"]).reset_index(drop=True)
             render_table(df_display, max_height=450)
