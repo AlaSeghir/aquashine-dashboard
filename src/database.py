@@ -6,6 +6,21 @@ def get_engine():
     url = f"postgresql+psycopg2://{DB_CONFIG['user']}:{DB_CONFIG['password']}@{DB_CONFIG['host']}:{DB_CONFIG['port']}/{DB_CONFIG['database']}"
     return create_engine(url)
 
+
+def get_marketing_engine():
+    """Engine for the separate 'aquashine_marketing' DB (the tenders pipeline)."""
+    cfg = dict(DB_CONFIG)
+    cfg["database"] = "aquashine_marketing"
+    url = f"postgresql+psycopg2://{cfg['user']}:{cfg['password']}@{cfg['host']}:{cfg['port']}/{cfg['database']}"
+    return create_engine(url)
+
+
+def get_tenders_dataframe():
+    """All water/wastewater tenders found by the EKAP pipeline, newest first."""
+    return pd.read_sql(
+        "SELECT * FROM tenders ORDER BY found_at DESC, id DESC",
+        get_marketing_engine())
+
 def test_connection():
     try:
         engine = get_engine()

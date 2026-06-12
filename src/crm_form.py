@@ -120,6 +120,7 @@ TRANSLATIONS = {
         "salesperson": "👤 Salesperson",
         "request_date": "📅 Request Date",
         "quote_date": "📅 Quote Date",
+        "quote_date_hint": "ℹ️ Required only if a proposal was sent (Quote Status = Teklif verildi).",
         "quotation_number": "🔢 Quotation Number",
         "category": "🏷️ Category",
         "category_other": "✏️ Other category (type here if you chose 'Diğer')",
@@ -132,7 +133,7 @@ TRANSLATIONS = {
         "phone": "📞 Phone",
         "email": "📧 Email",
         "source": "📡 Source",
-        "request_summary": "📝 Request Summary",
+        "request_summary": "📝 Offer Name",
         "job_status": "🔥 Job Status",
         "expected_close_date": "📅 Expected Close Date",
         "quote_status": "📋 Quote Status",
@@ -160,6 +161,7 @@ TRANSLATIONS = {
         "salesperson": "👤 Satış Temsilcisi",
         "request_date": "📅 Talep Tarihi",
         "quote_date": "📅 Teklif Tarihi",
+        "quote_date_hint": "ℹ️ Sadece teklif verildiyse zorunludur (Teklif Durumu = Teklif verildi).",
         "quotation_number": "🔢 Teklif Numarası",
         "category": "🏷️ Kategori",
         "category_other": "✏️ Diğer kategori ('Diğer' seçtiyseniz buraya yazın)",
@@ -172,7 +174,7 @@ TRANSLATIONS = {
         "phone": "📞 Telefon",
         "email": "📧 E-posta",
         "source": "📡 Kaynak",
-        "request_summary": "📝 Talep Özeti",
+        "request_summary": "📝 Teklif Adı",
         "job_status": "🔥 İş Durumu",
         "expected_close_date": "📅 Tahmini Kapanış Tarihi",
         "quote_status": "📋 Teklif Durumu",
@@ -231,7 +233,9 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
             category = st.selectbox(_req("category"), CATEGORY_OPTIONS, index=None, placeholder=T["choose"])
             category_other = st.text_input(T["category_other"], max_chars=50)
             request_date = st.date_input(_req("request_date"), value=None)
-            quote_date = st.date_input(_req("quote_date"), value=None)
+            deadline_date = st.date_input(T["deadline_date"], value=None)
+            quote_date = st.date_input(T["quote_date"], value=None)
+            st.caption(T["quote_date_hint"])
             client_firm = st.text_input(_req("client_firm"), value=d_firm, max_chars=200)
             sector = st.selectbox(_req("sector"), SECTOR_OPTIONS, index=d_sector_i, placeholder=T["choose"])
             region = st.selectbox(_req("region"), REGION_OPTIONS, index=d_region_i, placeholder=T["choose"])
@@ -248,7 +252,6 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
             expected_close_date = st.date_input(T["expected_close_date"], value=None)
             quote_status = st.selectbox(_req("quote_status"), ["Teklif verildi", "Teklif verilmedi"], index=None, placeholder=T["choose"])
             result_status = st.selectbox(_req("result_status"), STATUS_OPTIONS, index=None, placeholder=T["choose"])
-            deadline_date = st.date_input(T["deadline_date"], value=None)
             sale_value = st.number_input(T["sale_value"], min_value=0.0, step=100.0, value=None)
             currency = st.selectbox(T["currency"], CURRENCY_OPTIONS, index=None, placeholder=T["choose"])
             file_location = st.text_input(T["file_location"], max_chars=500)
@@ -263,7 +266,7 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
                 (not quotation_number_input.strip(), T["quotation_number"]),
                 (category is None, T["category"]),
                 (request_date is None, T["request_date"]),
-                (quote_date is None, T["quote_date"]),
+                (quote_status == "Teklif verildi" and quote_date is None, T["quote_date"]),
                 (not (client_firm or "").strip(), T["client_firm"]),
                 (sector is None, T["sector"]),
                 (region is None, T["region"]),

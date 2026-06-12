@@ -355,6 +355,22 @@ def render_table(df, max_height: int = None):
     components.html(full_html, height=frame_height, scrolling=(overflow == "auto"))
 
 
+def fmt_money(x):
+    """Whole euros in the manager's chosen style: the first thousands-separator is
+    always a dot; for big numbers (millions+) the LAST separator becomes a comma.
+    e.g. 491,478 -> 491.478 ; 24,161,426 -> 24.161,426 ; 1,234,567,890 -> 1.234.567,890."""
+    try:
+        s = f"{float(x):,.0f}"
+    except (ValueError, TypeError):
+        return ""
+    if s.count(",") >= 2:
+        head, _, tail = s.rpartition(",")
+        s = head.replace(",", ".") + "," + tail
+    else:
+        s = s.replace(",", ".")
+    return s
+
+
 def section_header(icon: str, title: str, subtitle: str = ""):
     subtitle_html = f'<div style="color:#7FB3D3;font-size:0.82em;margin-top:2px;">{subtitle}</div>' if subtitle else ""
     st.markdown(f"""

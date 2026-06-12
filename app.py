@@ -1,3 +1,13 @@
+import sys
+# Make stdout/stderr UTF-8 so emoji in print()/logs can't crash the app on
+# Windows (the service console defaults to cp1252, which raised UnicodeEncodeError
+# and broke deal-saving when a fallback message contained an emoji).
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 import streamlit as st
 from streamlit_cookies_controller import CookieController
 from src.auth import (
@@ -81,9 +91,12 @@ with st.sidebar:
 
     st.markdown("<div style='color:rgba(174,214,241,0.4);font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;padding:0 8px 6px 8px;'>Navigation</div>", unsafe_allow_html=True)
 
+    nav_options = ["📊 Dashboard", "➕ CRM"]
+    if role in ("sales_manager", "admin"):
+        nav_options.append("📑 İhale Takip")
     page = st.radio(
         "Navigation",
-        ["📊 Dashboard", "➕ CRM"],
+        nav_options,
         label_visibility="collapsed"
     )
 
@@ -103,3 +116,7 @@ if page == "📊 Dashboard":
 elif page == "➕ CRM":
     from src._crm_page import show_crm
     show_crm(role, full_name)
+
+elif page == "📑 İhale Takip":
+    from src._tenders_page import show_tenders
+    show_tenders(role)

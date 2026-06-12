@@ -8,7 +8,7 @@ from src.crm_form import (
 )
 from src.database import get_all_deals, get_overdue_deals, get_deal_by_id, update_deal
 from src.auth import can_see_all
-from src.style import render_table
+from src.style import render_table, fmt_money
 
 TRANSLATIONS = {
     "EN": {
@@ -34,7 +34,7 @@ TRANSLATIONS = {
             "country": "Country",
             "request_date": "Request Date", "quote_date": "Quote Date", "client_firm": "Client",
             "requester": "Requester", "phone": "Phone", "email": "Email",
-            "source": "Source", "request_summary": "Request Summary", "job_status": "Job Status",
+            "source": "Source", "request_summary": "Offer Name", "job_status": "Job Status",
             "expected_close_date": "Expected Close", "quote_status": "Quote Status",
             "result_status": "Result Status", "sale_value": "Sale Value", "currency": "Currency",
             "sale_value_eur": "Value (EUR)", "cost_value_eur": "Cost (EUR)",
@@ -65,7 +65,7 @@ TRANSLATIONS = {
             "country": "Ülke",
             "request_date": "Talep Tarihi", "quote_date": "Teklif Tarihi", "client_firm": "Firma",
             "requester": "Talep Eden", "phone": "Telefon", "email": "E-posta",
-            "source": "Kaynak", "request_summary": "Talep Özeti", "job_status": "İş Durumu",
+            "source": "Kaynak", "request_summary": "Teklif Adı", "job_status": "İş Durumu",
             "expected_close_date": "Tahmini Kapanış", "quote_status": "Teklif Durumu",
             "result_status": "Sonuç Durumu", "sale_value": "Satış Değeri", "currency": "Para Birimi",
             "sale_value_eur": "Değer (EUR)", "cost_value_eur": "Maliyet (EUR)",
@@ -208,6 +208,7 @@ def _show_edit_form(role, full_name, T, lang):
             category = st.selectbox(FT["category"], cat_opts, index=cat_i)
             category_other = st.text_input(FT["category_other"], max_chars=50)
             request_date = st.date_input(FT["request_date"], value=_to_date(deal.get("request_date")))
+            deadline_date = st.date_input(FT["deadline_date"], value=_to_date(deal.get("deadline_date")))
             quote_date = st.date_input(FT["quote_date"], value=_to_date(deal.get("quote_date")))
             client_firm = st.text_input(FT["client_firm"], value=deal.get("client_firm") or "", max_chars=200)
             sec_current = deal.get("sector")
@@ -239,7 +240,6 @@ def _show_edit_form(role, full_name, T, lang):
             quote_status = st.selectbox(FT["quote_status"], qs_opts, index=qs_i)
             rs_opts, rs_i = _opts_with_current(STATUS_OPTIONS, deal.get("result_status"))
             result_status = st.selectbox(FT["result_status"], rs_opts, index=rs_i)
-            deadline_date = st.date_input(FT["deadline_date"], value=_to_date(deal.get("deadline_date")))
             sale_value = st.number_input(FT["sale_value"], min_value=0.0, step=100.0, value=float(deal.get("sale_value") or 0.0))
             currency = st.selectbox(FT["currency"], CURRENCY_OPTIONS, index=_idx(CURRENCY_OPTIONS, cur_form))
             file_location = st.text_input(FT["file_location"], value=deal.get("file_location") or "", max_chars=500)
@@ -350,6 +350,6 @@ def show_crm(role, full_name):
             for _c in ("sale_value", "sale_value_eur", "cost_value_eur"):
                 if _c in df.columns:
                     df[_c] = pd.to_numeric(df[_c], errors="coerce").apply(
-                        lambda x: f"{x:,.0f}" if pd.notna(x) else "")
+                        lambda x: fmt_money(x) if pd.notna(x) else "")
             df_display = df.rename(columns=T["col_names"]).reset_index(drop=True)
             render_table(df_display, max_height=450)

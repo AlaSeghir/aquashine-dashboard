@@ -88,13 +88,13 @@ def get_exchange_rates():
                 "USD": eur_try / usd_try,  # how many USD = 1 EUR
                 "TRY": eur_try,            # how many TRY = 1 EUR
             }
-            print(f"✅ TCMB rates fetched — 1 EUR = {eur_try:.2f} TRY, 1 USD = {usd_try:.4f} TRY")
+            print(f"[OK] TCMB rates fetched - 1 EUR = {eur_try:.2f} TRY, 1 USD = {usd_try:.4f} TRY")
             return rates
         else:
             raise ValueError("EUR or USD rate not found in TCMB XML")
 
     except Exception as e:
-        print(f"⚠️ TCMB rate fetch failed, using fallback: {e}")
+        print(f"[WARN] TCMB rate fetch failed, using fallback: {e}")
         return {"EUR": 1.0, "USD": 1.08, "TRY": 38.0}
 
 def convert_to_eur(amount, currency, rates):
