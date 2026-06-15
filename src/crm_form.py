@@ -163,7 +163,7 @@ TRANSLATIONS = {
         "expected_close_date": "📅 Expected Close Date",
         "quote_status": "📋 Quote Status",
         "result_status": "✅ Result Status",
-        "cost_value": "🧾 Cost Value (EUR)",
+        "cost_value": "🧾 Cost Value",
         "sale_value": "💶 Sale Value",
         "currency": "💱 Currency",
         "file_location": "📁 File Location",
@@ -206,7 +206,7 @@ TRANSLATIONS = {
         "expected_close_date": "📅 Tahmini Kapanış Tarihi",
         "quote_status": "📋 Teklif Durumu",
         "result_status": "✅ Sonuç Durumu",
-        "cost_value": "🧾 Maliyet Değeri (EUR)",
+        "cost_value": "🧾 Maliyet Değeri",
         "sale_value": "💶 Satış Değeri",
         "currency": "💱 Para Birimi",
         "file_location": "📁 Dosya Konumu",
@@ -324,12 +324,11 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
                     return
                 category = category_other.strip()
 
-            # Currency may be unselected; convert only when both are present
+            # Sale and cost share one currency; convert each to EUR when present.
             currency_norm = CURRENCY_NORMALIZE.get(str(currency).strip().upper(), currency) if currency else None
-            if currency and sale_value is not None:
-                sale_value_eur = convert_to_eur(sale_value, currency, get_exchange_rates())
-            else:
-                sale_value_eur = None
+            rates = get_exchange_rates() if (currency and (sale_value is not None or cost_value is not None)) else None
+            sale_value_eur = convert_to_eur(sale_value, currency, rates) if (currency and sale_value is not None) else None
+            cost_value_eur = convert_to_eur(cost_value, currency, rates) if (currency and cost_value is not None) else None
 
             deal = {
                 "quotation_number": quotation_number_input.strip(),
@@ -354,7 +353,8 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
                 "sale_value": sale_value,
                 "currency": currency_norm,
                 "sale_value_eur": sale_value_eur,
-                "cost_value_eur": cost_value,  # entered directly in EUR
+                "cost_value": cost_value,
+                "cost_value_eur": cost_value_eur,
                 "file_location": file_location,
                 "notes": notes,
             }

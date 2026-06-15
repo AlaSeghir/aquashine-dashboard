@@ -94,7 +94,7 @@ def insert_deal(deal: dict):
                 requester, phone, email, source, request_summary,
                 job_status, expected_close_date, quote_status,
                 result_status, sale_value, currency, sale_value_eur,
-                cost_value_eur,
+                cost_value, cost_value_eur,
                 file_location, notes, deadline_date, category,
                 sector, region, country
             ) VALUES (
@@ -103,7 +103,7 @@ def insert_deal(deal: dict):
                 :requester, :phone, :email, :source, :request_summary,
                 :job_status, :expected_close_date, :quote_status,
                 :result_status, :sale_value, :currency, :sale_value_eur,
-                :cost_value_eur,
+                :cost_value, :cost_value_eur,
                 :file_location, :notes, :deadline_date, :category,
                 :sector, :region, :country
             )
