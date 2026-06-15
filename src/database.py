@@ -7,6 +7,18 @@ def get_engine():
     return create_engine(url)
 
 
+def deal_exists(quotation_number: str) -> bool:
+    """True if a deal with this quotation number is already saved.
+    Used to stop duplicate inserts (e.g. clicking Save several times) and
+    accidental reuse of a number that already belongs to another deal."""
+    engine = get_engine()
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT 1 FROM deals WHERE quotation_number = :q LIMIT 1"),
+            {"q": quotation_number}).first()
+    return row is not None
+
+
 def get_marketing_engine():
     """Engine for the separate 'aquashine_marketing' DB (the tenders pipeline)."""
     cfg = dict(DB_CONFIG)

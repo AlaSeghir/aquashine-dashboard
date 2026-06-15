@@ -1,5 +1,5 @@
 import streamlit as st
-from src.database import insert_deal, get_latest_company_info
+from src.database import insert_deal, get_latest_company_info, deal_exists
 from src.loader import get_exchange_rates, convert_to_eur, CURRENCY_NORMALIZE
 
 
@@ -146,6 +146,7 @@ TRANSLATIONS = {
         "save": "💾 Save Deal",
         "success": "✅ Deal saved successfully for",
         "error_required": "❌ Quotation Number, Client Firm and Requester are required!",
+        "error_duplicate": "❌ A deal with quotation number '{q}' already exists. It was not saved again. To change it, open it from the Deals list. For a new deal, use a different quotation number.",
         "error_save": "❌ Error saving deal:",
         "adding_for": "Adding deal for:",
     },
@@ -187,6 +188,7 @@ TRANSLATIONS = {
         "save": "💾 Satışı Kaydet",
         "success": "✅ Satış başarıyla kaydedildi:",
         "error_required": "❌ Teklif Numarası, Müşteri Firma ve Talep Eden zorunludur!",
+        "error_duplicate": "❌ '{q}' teklif numaralı bir kayıt zaten var. Tekrar kaydedilmedi. Değiştirmek için Satışlar listesinden açın. Yeni bir kayıt için farklı bir teklif numarası kullanın.",
         "error_save": "❌ Satış kaydedilirken hata:",
         "adding_for": "Satış ekleniyor:",
     }
@@ -326,6 +328,14 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
                 "file_location": file_location,
                 "notes": notes,
             }
+
+            # Block duplicate / reused quotation numbers. Stops the "clicked
+            # Save several times" duplicates AND reusing a number that already
+            # belongs to another deal. To change a saved deal, edit it from the
+            # Deals list instead.
+            if deal_exists(quotation_number_input.strip()):
+                st.error(T["error_duplicate"].format(q=quotation_number_input.strip()))
+                return
 
             try:
                 insert_deal(deal)
