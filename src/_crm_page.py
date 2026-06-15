@@ -240,6 +240,7 @@ def _show_edit_form(role, full_name, T, lang):
             quote_status = st.selectbox(FT["quote_status"], qs_opts, index=qs_i)
             rs_opts, rs_i = _opts_with_current(STATUS_OPTIONS, deal.get("result_status"))
             result_status = st.selectbox(FT["result_status"], rs_opts, index=rs_i)
+            cost_value_eur = st.number_input(FT["cost_value"], min_value=0.0, step=100.0, value=float(deal.get("cost_value_eur") or 0.0))
             sale_value = st.number_input(FT["sale_value"], min_value=0.0, step=100.0, value=float(deal.get("sale_value") or 0.0))
             currency = st.selectbox(FT["currency"], CURRENCY_OPTIONS, index=_idx(CURRENCY_OPTIONS, cur_form))
             file_location = st.text_input(FT["file_location"], value=deal.get("file_location") or "", max_chars=500)
@@ -283,6 +284,7 @@ def _show_edit_form(role, full_name, T, lang):
                 "result_status": result_status,
                 "sale_value": sale_value,
                 "currency": currency,
+                "cost_value_eur": cost_value_eur,
                 "file_location": file_location,
                 "notes": notes,
             }
@@ -346,6 +348,8 @@ def show_crm(role, full_name):
                     df = df[mask]
 
             df = df.copy()
+            # Newest first by quotation number (e.g. T-CK26072 above T-CK26071)
+            df = df.sort_values("quotation_number", ascending=False, na_position="last")
             # Money columns as whole euros (display only) — e.g. 16,261
             for _c in ("sale_value", "sale_value_eur", "cost_value_eur"):
                 if _c in df.columns:

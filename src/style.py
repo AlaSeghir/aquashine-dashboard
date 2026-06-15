@@ -301,6 +301,16 @@ def inject_css():
     """, unsafe_allow_html=True)
 
 
+# Cells whose text matches one of these get colored green (good) or red (bad)
+# in every render_table table — used for Quote Status and Result Status.
+_STATUS_COLORS = {
+    "teklif verildi": "#1E8E3E",      # proposal sent → green
+    "teklif verilmedi": "#C0392B",    # proposal not sent → red
+    "satış kazanıldı": "#1E8E3E",     # sale won → green
+    "satış kaybedildi": "#C0392B",    # sale lost → red
+}
+
+
 def render_table(df, max_height: int = None):
     """Render a DataFrame as a fully styled HTML table with readable font sizes.
     Pass max_height (px) to enable internal scrolling with a fixed height."""
@@ -319,13 +329,17 @@ def render_table(df, max_height: int = None):
     rows_html = ""
     for i, row in df.iterrows():
         bg = "#ffffff" if i % 2 == 0 else "#F0F7FF"
-        cells = "".join(
-            f'<td style="padding:10px 16px;font-size:15px;color:#001D3D;'
-            f'border-bottom:1px solid #E8F4FD;max-width:260px;word-break:break-word;'
-            f'white-space:normal;vertical-align:top;">'
-            f'{_html.escape(str(val)) if val is not None and str(val) not in ("nan","None","NaT") else ""}</td>'
-            for val in row
-        )
+        cells = ""
+        for val in row:
+            txt = str(val) if val is not None and str(val) not in ("nan", "None", "NaT") else ""
+            color = _STATUS_COLORS.get(txt.strip().lower())
+            text_style = f"color:{color};font-weight:700;" if color else "color:#001D3D;"
+            cells += (
+                f'<td style="padding:10px 16px;font-size:15px;{text_style}'
+                f'border-bottom:1px solid #E8F4FD;max-width:260px;word-break:break-word;'
+                f'white-space:normal;vertical-align:top;">'
+                f'{_html.escape(txt)}</td>'
+            )
         rows_html += f'<tr style="background:{bg};">{cells}</tr>'
 
     row_height = 60

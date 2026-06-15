@@ -1,6 +1,31 @@
 import streamlit as st
+from datetime import datetime
 from src.database import insert_deal, get_latest_company_info, deal_exists
 from src.loader import get_exchange_rates, convert_to_eur, CURRENCY_NORMALIZE
+
+
+# Each salesperson's quotation prefix is pre-filled in the new-deal form so they
+# only type the sequence digits. Format: T-{INITIALS}{YY} (e.g. T-CK26).
+# Explicit map (not auto-initials) so Gökşen Özgümüş -> GO, not GÖ.
+QUOTATION_INITIALS = {
+    "Furkan Sönmez": "FS",
+    "Cüneyt Kaya": "CK",
+    "Nursena Ekinci": "NE",
+    "Gülay Kaya": "GK",
+    "Gökşen Özgümüş": "GO",
+}
+
+_TR_FOLD = {"Ö": "O", "Ü": "U", "Ş": "S", "İ": "I", "Ğ": "G", "Ç": "C"}
+
+
+def quotation_prefix(full_name: str) -> str:
+    """Return the quotation-number prefix for a salesperson, e.g. 'T-CK26'."""
+    yy = datetime.now().strftime("%y")
+    ini = QUOTATION_INITIALS.get(full_name)
+    if not ini:  # fallback for any unmapped name: first letters, Turkish-folded
+        ini = "".join(_TR_FOLD.get(p[0].upper(), p[0].upper())
+                      for p in (full_name or "").split() if p)
+    return f"T-{ini}{yy}"
 
 
 def _prefill_idx(options, value):
@@ -138,6 +163,7 @@ TRANSLATIONS = {
         "expected_close_date": "📅 Expected Close Date",
         "quote_status": "📋 Quote Status",
         "result_status": "✅ Result Status",
+        "cost_value": "🧾 Cost Value (EUR)",
         "sale_value": "💶 Sale Value",
         "currency": "💱 Currency",
         "file_location": "📁 File Location",
@@ -180,6 +206,7 @@ TRANSLATIONS = {
         "expected_close_date": "📅 Tahmini Kapanış Tarihi",
         "quote_status": "📋 Teklif Durumu",
         "result_status": "✅ Sonuç Durumu",
+        "cost_value": "🧾 Maliyet Değeri (EUR)",
         "sale_value": "💶 Satış Değeri",
         "currency": "💱 Para Birimi",
         "file_location": "📁 Dosya Konumu",
@@ -231,7 +258,8 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
             salesperson = full_name
             st.info(f"{T['adding_for']} **{full_name}**")
 
-            quotation_number_input = st.text_input(_req("quotation_number"), max_chars=50)
+            quotation_number_input = st.text_input(
+                _req("quotation_number"), value=quotation_prefix(full_name), max_chars=50)
             category = st.selectbox(_req("category"), CATEGORY_OPTIONS, index=None, placeholder=T["choose"])
             category_other = st.text_input(T["category_other"], max_chars=50)
             request_date = st.date_input(_req("request_date"), value=None)
@@ -254,6 +282,7 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
             expected_close_date = st.date_input(T["expected_close_date"], value=None)
             quote_status = st.selectbox(_req("quote_status"), ["Teklif verildi", "Teklif verilmedi"], index=None, placeholder=T["choose"])
             result_status = st.selectbox(_req("result_status"), STATUS_OPTIONS, index=None, placeholder=T["choose"])
+            cost_value = st.number_input(T["cost_value"], min_value=0.0, step=100.0, value=None)
             sale_value = st.number_input(T["sale_value"], min_value=0.0, step=100.0, value=None)
             currency = st.selectbox(T["currency"], CURRENCY_OPTIONS, index=None, placeholder=T["choose"])
             file_location = st.text_input(T["file_location"], max_chars=500)
@@ -325,6 +354,7 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
                 "sale_value": sale_value,
                 "currency": currency_norm,
                 "sale_value_eur": sale_value_eur,
+                "cost_value_eur": cost_value,  # entered directly in EUR
                 "file_location": file_location,
                 "notes": notes,
             }

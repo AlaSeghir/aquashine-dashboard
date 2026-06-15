@@ -291,7 +291,7 @@ def show_dashboard(role, full_name):
 
     display_cols = [T["col_quotation"], T["col_category"], T["quote_date"], T["request_date"], T["col_company"], T["col_sector"], T["col_region"], T["col_country"], T["col_requester"], T["col_quote_status"], T["col_result_status"], T["proposal_price"], T["proposal_unit"], T["col_salesperson"]]
     display_cols = [c for c in display_cols if c in filtered_display.columns]
-    tbl = filtered_display[display_cols].sort_values(T["quote_date"], ascending=False, na_position="last").reset_index(drop=True)
+    tbl = filtered_display[display_cols].sort_values(T["col_quotation"], ascending=False, na_position="last").reset_index(drop=True)
     for dc in [T["quote_date"], T["request_date"]]:
         if dc in tbl.columns:
             tbl[dc] = pd.to_datetime(tbl[dc], errors="coerce").dt.strftime('%Y-%m-%d').fillna("")
