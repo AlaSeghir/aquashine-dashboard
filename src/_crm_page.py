@@ -38,7 +38,7 @@ TRANSLATIONS = {
             "source": "Source", "request_summary": "Offer Name", "job_status": "Job Status",
             "expected_close_date": "Expected Close", "quote_status": "Quote Status",
             "result_status": "Result Status", "sale_value": "Sale Value", "currency": "Currency",
-            "sale_value_eur": "Value (EUR)", "cost_value": "Cost", "cost_value_eur": "Cost (EUR)",
+            "sale_value_eur": "Value (EUR)", "cost_value": "Cost Value", "cost_value_eur": "Cost (EUR)",
             "file_location": "File", "notes": "Notes",
             "deadline_date": "Response Deadline",
         },
@@ -69,7 +69,7 @@ TRANSLATIONS = {
             "source": "Kaynak", "request_summary": "Teklif Adı", "job_status": "İş Durumu",
             "expected_close_date": "Tahmini Kapanış", "quote_status": "Teklif Durumu",
             "result_status": "Sonuç Durumu", "sale_value": "Satış Değeri", "currency": "Para Birimi",
-            "sale_value_eur": "Değer (EUR)", "cost_value": "Maliyet", "cost_value_eur": "Maliyet (EUR)",
+            "sale_value_eur": "Değer (EUR)", "cost_value": "Maliyet Değeri", "cost_value_eur": "Maliyet (EUR)",
             "file_location": "Dosya", "notes": "Notlar",
             "deadline_date": "Yanıt Son Tarihi",
         },
@@ -356,8 +356,19 @@ def show_crm(role, full_name):
             df = df.copy()
             # Newest first by quotation number (e.g. T-CK26072 above T-CK26071)
             df = df.sort_values("quotation_number", ascending=False, na_position="last")
-            # Money columns as whole euros (display only) — e.g. 16,261
-            for _c in ("sale_value", "sale_value_eur", "cost_value", "cost_value_eur"):
+            # Show amounts AS ENTERED (the deal's own currency) + Currency. The EUR
+            # conversions live on the dashboard, hidden here to avoid clutter.
+            # Older rows have only the EUR cost, so fall back to it for Cost Value.
+            if "cost_value" in df.columns and "cost_value_eur" in df.columns:
+                df["cost_value"] = df["cost_value"].where(df["cost_value"].notna(), df["cost_value_eur"])
+            df = df.drop(columns=[c for c in ("sale_value_eur", "cost_value_eur") if c in df.columns])
+            # Put Cost Value right after Sale Value / Currency
+            if "cost_value" in df.columns and "currency" in df.columns:
+                cols = [c for c in df.columns if c != "cost_value"]
+                cols.insert(cols.index("currency") + 1, "cost_value")
+                df = df[cols]
+            # Money columns in the manager's whole-number style (display only)
+            for _c in ("sale_value", "cost_value"):
                 if _c in df.columns:
                     df[_c] = pd.to_numeric(df[_c], errors="coerce").apply(
                         lambda x: fmt_money(x) if pd.notna(x) else "")
