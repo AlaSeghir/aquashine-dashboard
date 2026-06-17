@@ -262,6 +262,10 @@ def _show_edit_form(role, full_name, T, lang):
             if quote_status == "Teklif verilmedi" and quote_date is not None:
                 st.error(FT["error_quote_date_conflict"])
                 return
+            # Proposal sent → a quote date is required
+            if quote_status == "Teklif verildi" and quote_date is None:
+                st.error(FT["error_quote_date_required"])
+                return
 
             # "Diğer" (Other) → use the typed category instead
             if category == "Diğer":
