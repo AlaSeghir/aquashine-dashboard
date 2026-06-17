@@ -210,7 +210,6 @@ def _show_edit_form(role, full_name, T, lang):
             category_other = st.text_input(FT["category_other"], max_chars=50)
             request_date = st.date_input(FT["request_date"], value=_to_date(deal.get("request_date")))
             deadline_date = st.date_input(FT["deadline_date"], value=_to_date(deal.get("deadline_date")))
-            quote_date = st.date_input(FT["quote_date"], value=_to_date(deal.get("quote_date")))
             client_firm = st.text_input(FT["client_firm"], value=deal.get("client_firm") or "", max_chars=200)
             sec_current = deal.get("sector")
             if sec_current is None or pd.isna(sec_current) or not str(sec_current).strip():
@@ -239,6 +238,8 @@ def _show_edit_form(role, full_name, T, lang):
             expected_close_date = st.date_input(FT["expected_close_date"], value=_to_date(deal.get("expected_close_date")))
             qs_opts, qs_i = _opts_with_current(["Teklif verildi", "Teklif verilmedi"], deal.get("quote_status"))
             quote_status = st.selectbox(FT["quote_status"], qs_opts, index=qs_i)
+            quote_date = st.date_input(FT["quote_date"], value=_to_date(deal.get("quote_date")))
+            st.caption(FT["quote_date_hint"])
             rs_opts, rs_i = _opts_with_current(STATUS_OPTIONS, deal.get("result_status"))
             result_status = st.selectbox(FT["result_status"], rs_opts, index=rs_i)
             _cost_prefill = deal.get("cost_value")
@@ -255,6 +256,11 @@ def _show_edit_form(role, full_name, T, lang):
         if submitted:
             if not client_firm or not requester or not quotation_number.strip():
                 st.error(FT["error_required"])
+                return
+
+            # Proposal not sent → there must be NO quote date
+            if quote_status == "Teklif verilmedi" and quote_date is not None:
+                st.error(FT["error_quote_date_conflict"])
                 return
 
             # "Diğer" (Other) → use the typed category instead

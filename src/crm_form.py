@@ -145,7 +145,8 @@ TRANSLATIONS = {
         "salesperson": "👤 Salesperson",
         "request_date": "📅 Request Date",
         "quote_date": "📅 Quote Date",
-        "quote_date_hint": "ℹ️ Required only if a proposal was sent (Quote Status = Teklif verildi).",
+        "quote_date_hint": "ℹ️ Only when a proposal was sent (Teklif verildi). Leave empty if not sent.",
+        "error_quote_date_conflict": "❌ Quote Status is “Teklif verilmedi” (proposal not sent) — you can’t set a Quote Date. Clear the Quote Date or change the Quote Status.",
         "quotation_number": "🔢 Quotation Number",
         "category": "🏷️ Category",
         "category_other": "✏️ Other category (type here if you chose 'Diğer')",
@@ -188,7 +189,8 @@ TRANSLATIONS = {
         "salesperson": "👤 Satış Temsilcisi",
         "request_date": "📅 Talep Tarihi",
         "quote_date": "📅 Teklif Tarihi",
-        "quote_date_hint": "ℹ️ Sadece teklif verildiyse zorunludur (Teklif Durumu = Teklif verildi).",
+        "quote_date_hint": "ℹ️ Sadece teklif verildiyse girilir. Teklif verilmediyse boş bırakın.",
+        "error_quote_date_conflict": "❌ Teklif Durumu “Teklif verilmedi” — Teklif Tarihi giremezsiniz. Teklif Tarihini boşaltın veya Teklif Durumunu değiştirin.",
         "quotation_number": "🔢 Teklif Numarası",
         "category": "🏷️ Kategori",
         "category_other": "✏️ Diğer kategori ('Diğer' seçtiyseniz buraya yazın)",
@@ -264,8 +266,6 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
             category_other = st.text_input(T["category_other"], max_chars=50)
             request_date = st.date_input(_req("request_date"), value=None)
             deadline_date = st.date_input(T["deadline_date"], value=None)
-            quote_date = st.date_input(T["quote_date"], value=None)
-            st.caption(T["quote_date_hint"])
             client_firm = st.text_input(_req("client_firm"), value=d_firm, max_chars=200)
             sector = st.selectbox(_req("sector"), SECTOR_OPTIONS, index=d_sector_i, placeholder=T["choose"])
             region = st.selectbox(_req("region"), REGION_OPTIONS, index=d_region_i, placeholder=T["choose"])
@@ -281,6 +281,8 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
             job_status = st.selectbox(_req("job_status"), JOB_STATUS_OPTIONS, index=None, placeholder=T["choose"])
             expected_close_date = st.date_input(T["expected_close_date"], value=None)
             quote_status = st.selectbox(_req("quote_status"), ["Teklif verildi", "Teklif verilmedi"], index=None, placeholder=T["choose"])
+            quote_date = st.date_input(T["quote_date"], value=None)
+            st.caption(T["quote_date_hint"])
             result_status = st.selectbox(_req("result_status"), STATUS_OPTIONS, index=None, placeholder=T["choose"])
             cost_value = st.number_input(T["cost_value"], min_value=0.0, step=100.0, value=None)
             sale_value = st.number_input(T["sale_value"], min_value=0.0, step=100.0, value=None)
@@ -315,6 +317,11 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
             # At least one of phone / email
             if not ((phone or "").strip() or (email or "").strip()):
                 st.error(T["error_phone_email"])
+                return
+
+            # Proposal not sent → there must be NO quote date
+            if quote_status == "Teklif verilmedi" and quote_date is not None:
+                st.error(T["error_quote_date_conflict"])
                 return
 
             # "Diğer" (Other) → use the typed category instead
