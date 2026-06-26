@@ -370,19 +370,13 @@ def render_table(df, max_height: int = None):
 
 
 def fmt_money(x):
-    """Whole euros in the manager's chosen style: the first thousands-separator is
-    always a dot; for big numbers (millions+) the LAST separator becomes a comma.
-    e.g. 491,478 -> 491.478 ; 24,161,426 -> 24.161,426 ; 1,234,567,890 -> 1.234.567,890."""
+    """Whole euros in Turkish/European style: '.' separates thousands.
+    e.g. 491478 -> '491.478' ; 1330700 -> '1.330.700' ; 24161426 -> '24.161.426'.
+    Values are shown as whole euros, so a decimal comma isn't needed."""
     try:
-        s = f"{float(x):,.0f}"
+        return f"{float(x):,.0f}".replace(",", ".")
     except (ValueError, TypeError):
         return ""
-    if s.count(",") >= 2:
-        head, _, tail = s.rpartition(",")
-        s = head.replace(",", ".") + "," + tail
-    else:
-        s = s.replace(",", ".")
-    return s
 
 
 def section_header(icon: str, title: str, subtitle: str = ""):
