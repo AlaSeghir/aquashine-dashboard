@@ -9,13 +9,19 @@ def clean_data(df):
     df["TEKLİF TUTARI (EUR)"] = pd.to_numeric(df["TEKLİF TUTARI (EUR)"], errors="coerce")
     if "MALİYET (EUR)" in df.columns:
         df["MALİYET (EUR)"] = pd.to_numeric(df["MALİYET (EUR)"], errors="coerce")
-    # Effective date: use quote date (when proposal was sent), fall back to request date
-    if "TEKLİF VERME TARİHİ" in df.columns:
-        df["_EFF_DATE"] = df["TEKLİF VERME TARİHİ"]
-        mask = df["_EFF_DATE"].isna()
-        df.loc[mask, "_EFF_DATE"] = df.loc[mask, "İSTEM TARİHİ"]
+    # Effective date for period attribution: prefer the CONTRACT date (so revenue
+    # lands in the period the contract was signed), then fall back to the quote
+    # date, then the request date. The fallback makes the switch a smooth
+    # transition — deals without a contract date keep using their quote date.
+    if "SÖZLEŞME TARİHİ" in df.columns:
+        df["SÖZLEŞME TARİHİ"] = pd.to_datetime(df["SÖZLEŞME TARİHİ"], errors="coerce")
+        eff = df["SÖZLEŞME TARİHİ"].copy()
     else:
-        df["_EFF_DATE"] = df["İSTEM TARİHİ"]
+        eff = pd.Series(pd.NaT, index=df.index, dtype="datetime64[ns]")
+    if "TEKLİF VERME TARİHİ" in df.columns:
+        eff = eff.fillna(df["TEKLİF VERME TARİHİ"])
+    eff = eff.fillna(df["İSTEM TARİHİ"])
+    df["_EFF_DATE"] = eff
     df = df.dropna(subset=["_EFF_DATE"])
     return df
 

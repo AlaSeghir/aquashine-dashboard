@@ -146,6 +146,8 @@ TRANSLATIONS = {
         "request_date": "📅 Request Date",
         "quote_date": "📅 Quote Date",
         "quote_date_hint": "ℹ️ Only when a proposal was sent (Teklif verildi). Leave empty if not sent.",
+        "contract_date": "📝 Contract Date",
+        "contract_date_hint": "ℹ️ Date the contract was signed. Once the deal is won, revenue is reported in this date's period (falls back to the quote date until filled).",
         "error_quote_date_conflict": "❌ Quote Status is “Teklif verilmedi” (proposal not sent) — you can’t set a Quote Date. Clear the Quote Date or change the Quote Status.",
         "error_quote_date_required": "❌ Quote Status is “Teklif verildi” (proposal sent) — a Quote Date is required.",
         "quotation_number": "🔢 Quotation Number",
@@ -191,6 +193,8 @@ TRANSLATIONS = {
         "request_date": "📅 Talep Tarihi",
         "quote_date": "📅 Teklif Tarihi",
         "quote_date_hint": "ℹ️ Sadece teklif verildiyse girilir. Teklif verilmediyse boş bırakın.",
+        "contract_date": "📝 Sözleşme Tarihi",
+        "contract_date_hint": "ℹ️ Sözleşmenin imzalandığı tarih. Satış kazanıldığında gelir bu tarihin dönemine yazılır (girilene kadar teklif tarihi kullanılır).",
         "error_quote_date_conflict": "❌ Teklif Durumu “Teklif verilmedi” — Teklif Tarihi giremezsiniz. Teklif Tarihini boşaltın veya Teklif Durumunu değiştirin.",
         "error_quote_date_required": "❌ Teklif Durumu “Teklif verildi” — Teklif Tarihi zorunludur.",
         "quotation_number": "🔢 Teklif Numarası",
@@ -286,6 +290,8 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
             quote_date = st.date_input(T["quote_date"], value=None)
             st.caption(T["quote_date_hint"])
             result_status = st.selectbox(_req("result_status"), STATUS_OPTIONS, index=None, placeholder=T["choose"])
+            contract_date = st.date_input(T["contract_date"], value=None)
+            st.caption(T["contract_date_hint"])
             cost_value = st.number_input(T["cost_value"], min_value=0.0, step=100.0, value=None)
             sale_value = st.number_input(T["sale_value"], min_value=0.0, step=100.0, value=None)
             currency = st.selectbox(T["currency"], CURRENCY_OPTIONS, index=None, placeholder=T["choose"])
@@ -345,6 +351,7 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
                 "salesperson": salesperson,
                 "request_date": request_date,
                 "quote_date": quote_date,
+                "contract_date": contract_date,
                 "client_firm": client_firm,
                 "sector": sector,
                 "region": region,

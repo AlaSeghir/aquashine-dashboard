@@ -90,7 +90,7 @@ def insert_deal(deal: dict):
         conn.execute(text("""
             INSERT INTO deals (
                 quotation_number,
-                salesperson, request_date, quote_date, client_firm,
+                salesperson, request_date, quote_date, contract_date, client_firm,
                 requester, phone, email, source, request_summary,
                 job_status, expected_close_date, quote_status,
                 result_status, sale_value, currency, sale_value_eur,
@@ -99,7 +99,7 @@ def insert_deal(deal: dict):
                 sector, region, country
             ) VALUES (
                 :quotation_number,
-                :salesperson, :request_date, :quote_date, :client_firm,
+                :salesperson, :request_date, :quote_date, :contract_date, :client_firm,
                 :requester, :phone, :email, :source, :request_summary,
                 :job_status, :expected_close_date, :quote_status,
                 :result_status, :sale_value, :currency, :sale_value_eur,
@@ -146,6 +146,7 @@ def get_deals_as_dataframe():
             quotation_number AS "Teklif No",
             request_date AS "İSTEM TARİHİ",
             quote_date AS "TEKLİF VERME TARİHİ",
+            contract_date AS "SÖZLEŞME TARİHİ",
             requester AS "TEKLİF İSTEYEN",
             client_firm AS "FİRMA",
             phone AS "NUMARA",

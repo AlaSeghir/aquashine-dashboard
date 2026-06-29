@@ -33,7 +33,7 @@ TRANSLATIONS = {
             "id": "ID", "quotation_number": "Quotation #", "category": "Category",
             "salesperson": "Salesperson", "sector": "Sector", "region": "Region",
             "country": "Country",
-            "request_date": "Request Date", "quote_date": "Quote Date", "client_firm": "Client",
+            "request_date": "Request Date", "quote_date": "Quote Date", "contract_date": "Contract Date", "client_firm": "Client",
             "requester": "Requester", "phone": "Phone", "email": "Email",
             "source": "Source", "request_summary": "Offer Name", "job_status": "Job Status",
             "expected_close_date": "Expected Close", "quote_status": "Quote Status",
@@ -64,7 +64,7 @@ TRANSLATIONS = {
             "id": "ID", "quotation_number": "Teklif No", "category": "Kategori",
             "salesperson": "Satış Temsilcisi", "sector": "Sektör", "region": "Bölge",
             "country": "Ülke",
-            "request_date": "Talep Tarihi", "quote_date": "Teklif Tarihi", "client_firm": "Firma",
+            "request_date": "Talep Tarihi", "quote_date": "Teklif Tarihi", "contract_date": "Sözleşme Tarihi", "client_firm": "Firma",
             "requester": "Talep Eden", "phone": "Telefon", "email": "E-posta",
             "source": "Kaynak", "request_summary": "Teklif Adı", "job_status": "İş Durumu",
             "expected_close_date": "Tahmini Kapanış", "quote_status": "Teklif Durumu",
@@ -242,6 +242,8 @@ def _show_edit_form(role, full_name, T, lang):
             st.caption(FT["quote_date_hint"])
             rs_opts, rs_i = _opts_with_current(STATUS_OPTIONS, deal.get("result_status"))
             result_status = st.selectbox(FT["result_status"], rs_opts, index=rs_i)
+            contract_date = st.date_input(FT["contract_date"], value=_to_date(deal.get("contract_date")))
+            st.caption(FT["contract_date_hint"])
             _cost_prefill = deal.get("cost_value")
             if _cost_prefill is None or pd.isna(_cost_prefill):
                 _cost_prefill = deal.get("cost_value_eur")  # legacy rows saved in EUR only
@@ -282,6 +284,7 @@ def _show_edit_form(role, full_name, T, lang):
                 "salesperson": salesperson,
                 "request_date": request_date,
                 "quote_date": quote_date,
+                "contract_date": contract_date,
                 "client_firm": client_firm,
                 "sector": None if sector == "—" else sector,
                 "region": None if region == "—" else region,
