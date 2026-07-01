@@ -50,6 +50,29 @@ def get_user_title(username):
 def can_see_all(role):
     return role in ("sales_manager", "admin")
 
+
+def admin_names():
+    """Full names of admin (boss) users. A sales manager must NOT see the boss's
+    deals/dashboard, so these names are excluded for managers. Derived from USERS
+    so it stays correct if names change."""
+    return [u.get("name") for u in USERS.values()
+            if u.get("role") == "admin" and u.get("name")]
+
+
+def filter_visible_deals(df, role, full_name, person_col="salesperson"):
+    """Restrict a deals dataframe to what (role, full_name) is allowed to see:
+      - admin (boss)      → everyone
+      - sales_manager     → everyone EXCEPT the boss (admin) — i.e. the team + self
+      - salesperson       → only their own deals
+    """
+    if df is None or person_col not in df.columns:
+        return df
+    if role == "admin":
+        return df
+    if role == "sales_manager":
+        return df[~df[person_col].isin(admin_names())]
+    return df[df[person_col] == full_name]
+
 def can_add_for_anyone(role):
     return role in ("sales_manager", "admin")
 

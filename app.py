@@ -8,6 +8,12 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
+# Import pandas up front so its C-extensions initialize in a clean context.
+# If Streamlit is the first to import it (lazily, inside a component call), the
+# init can fail with "SystemError: ... pandas._libs.tslib ... result with an
+# exception set". Importing it here makes that later import a cached no-op.
+import pandas  # noqa: F401
+
 import streamlit as st
 from streamlit_cookies_controller import CookieController
 from src.auth import (
@@ -60,6 +66,21 @@ username = st.session_state.get("username")
 role = get_user_role(username)
 full_name = get_salesperson_name(username)
 
+# An "✏️ Edit" link in the All Requests table arrives here as ?edit_deal=<id>.
+# Route it to the CRM → Edit section with that deal pre-loaded.
+_edit_deal = st.query_params.get("edit_deal")
+if _edit_deal:
+    try:
+        st.session_state["ef_jump_id"] = int(_edit_deal)
+        st.session_state["crm_active_section"] = "edit"
+        st.session_state["main_nav"] = "➕ CRM"
+    except (TypeError, ValueError):
+        pass
+    try:
+        del st.query_params["edit_deal"]
+    except KeyError:
+        pass
+
 ROLE_LABELS = {
     "admin": "🏢 Genel Müdür",
     "sales_manager": "📊 Ankara Bölge Satış Müdürü",
@@ -91,13 +112,35 @@ with st.sidebar:
 
     st.markdown("<div style='color:rgba(174,214,241,0.4);font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;padding:0 8px 6px 8px;'>Navigation</div>", unsafe_allow_html=True)
 
+    # Optional pages appear ONLY if their module is actually present, so the same
+    # app.py is safe on the server (where B2B Leads is intentionally NOT deployed)
+    # and locally (where it is). Prevents a missing-module crash + a leaked nav item.
+    import importlib.util as _ilu
+
+    def _has(_m):
+        try:
+            return _ilu.find_spec(_m) is not None
+        except Exception:
+            return False
+
     nav_options = ["📊 Dashboard", "➕ CRM"]
-    if role in ("sales_manager", "admin"):
+    # B2B Leads + İhale Takip are management tools (BD / market sourcing, and they
+    # spend Apollo credits) — managers & admin only, not the sales team.
+    if role in ("sales_manager", "admin") and _has("src._b2b_leads_page"):
+        nav_options.append("🎯 B2B Leads")
+    if role in ("sales_manager", "admin") and _has("src._tenders_page"):
         nav_options.append("📑 İhale Takip")
+
+    # Drop a stale selection (e.g. a page that's no longer available) so the keyed
+    # radio never gets a value that isn't in its options.
+    if st.session_state.get("main_nav") not in nav_options:
+        st.session_state["main_nav"] = nav_options[0]
+
     page = st.radio(
         "Navigation",
         nav_options,
-        label_visibility="collapsed"
+        label_visibility="collapsed",
+        key="main_nav",
     )
 
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
@@ -116,6 +159,10 @@ if page == "📊 Dashboard":
 elif page == "➕ CRM":
     from src._crm_page import show_crm
     show_crm(role, full_name)
+
+elif page == "🎯 B2B Leads":
+    from src._b2b_leads_page import show_b2b_leads
+    show_b2b_leads(role)
 
 elif page == "📑 İhale Takip":
     from src._tenders_page import show_tenders

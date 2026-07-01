@@ -4,7 +4,7 @@ import plotly.express as px
 from src.loader import load_data
 from src.kpis import clean_data, calculate_kpis, filter_by_period
 from src.database import get_deals_as_dataframe, get_overdue_deals
-from src.auth import can_see_all
+from src.auth import can_see_all, filter_visible_deals
 from src.style import section_header, render_table, fmt_money
 
 TRANSLATIONS = {
@@ -43,6 +43,9 @@ TRANSLATIONS = {
         "no_data": "No data available for the selected period.",
         "proposal_price": "Proposal Price (EUR)",
         "proposal_unit": "Proposal Price Unit",
+        "breakdown_total": "💰 Total Proposal Amount",
+        "breakdown_count": "🔢 Deals",
+        "breakdown_total_help": "Sum of proposal prices (EUR) for the deals shown below — respects the period and the filters above (e.g. Result Status = Satış kaybedildi).",
         "quote_date": "Quote Date",
         "contract_date": "Contract Date",
         "request_date": "Request Date",
@@ -99,6 +102,9 @@ TRANSLATIONS = {
         "no_data": "Seçilen dönem için veri bulunamadı.",
         "proposal_price": "Teklif Fiyatı (EUR)",
         "proposal_unit": "Para Birimi",
+        "breakdown_total": "💰 Toplam Teklif Tutarı",
+        "breakdown_count": "🔢 Adet",
+        "breakdown_total_help": "Aşağıda görünen satışların teklif tutarları (EUR) toplamı — dönem ve yukarıdaki filtreleri dikkate alır (örn. Sonuç Durumu = Satış kaybedildi).",
         "quote_date": "Teklif Tarihi",
         "contract_date": "Sözleşme Tarihi",
         "request_date": "İstem Tarihi",
@@ -165,6 +171,7 @@ def _show_overdue_alerts(role, full_name, T, lang="EN"):
         overdue = get_overdue_deals(role, full_name)
     except Exception:
         return
+    overdue = filter_visible_deals(overdue, role, full_name)  # managers don't see the boss
     if overdue.empty:
         return
     today = pd.Timestamp.today().normalize()
@@ -194,6 +201,8 @@ def show_dashboard(role, full_name):
     _show_overdue_alerts(role, full_name, T, lang)
 
     df = get_db_data()
+    # A sales manager sees the team + themselves, but never the boss (admin).
+    df = filter_visible_deals(df, role, full_name, person_col="Salesperson")
 
     col1, col2 = st.columns(2)
     with col1:
@@ -273,6 +282,16 @@ def show_dashboard(role, full_name):
                      ("SEKTÖR", sel_sector), ("BÖLGE", sel_region)]:
         if val != T["all"] and col in table_df.columns:
             table_df = table_df[table_df[col] == val]
+
+    # Total proposal amount for whatever the breakdown currently shows. Lets the
+    # boss pick a period + Result Status (e.g. "Satış kaybedildi") and read the
+    # summed proposal price — the downside as well as the upside.
+    _pcol = "TEKLİF TUTARI (EUR)"
+    _amt = pd.to_numeric(table_df[_pcol], errors="coerce").sum() if _pcol in table_df.columns else 0.0
+    _tlabel = T["breakdown_total"] if sel_status == T["all"] else f"{T['breakdown_total']} — {sel_status}"
+    mcol1, mcol2 = st.columns(2)
+    mcol1.metric(_tlabel, f"€{fmt_money(_amt)}", help=T["breakdown_total_help"])
+    mcol2.metric(T["breakdown_count"], len(table_df))
 
     filtered_display = table_df.rename(columns={
         "TEKLİF TUTARI (EUR)": T["proposal_price"],

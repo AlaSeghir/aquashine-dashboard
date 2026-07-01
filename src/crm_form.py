@@ -233,31 +233,74 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
     T = TRANSLATIONS[lang]
     st.subheader(T["title"])
 
+    # Each successful save bumps this generation counter, and every widget key
+    # below is suffixed with it (_suf). A new generation = a brand-new set of
+    # widgets, which is Streamlit's reliable way to truly RESET a form after save
+    # — deleting session_state keys leaves stale widget state in the browser, so
+    # the form looked "still filled" afterwards. Within one generation the keys
+    # stay stable, so a language switch still preserves whatever's typed.
+    gen = st.session_state.get("_dealform_gen", 0)
+    _suf = f"_{gen}"
+    # Drop widget state left over from previous generations (no longer rendered).
+    for _k in [k for k in list(st.session_state) if k.startswith("df_") and not k.endswith(_suf)]:
+        del st.session_state[_k]
+    _saved_msg = st.session_state.pop("_dealform_msg", None)
+    if _saved_msg:
+        st.success(_saved_msg)
+
     # Returning-customer auto-fill. Placed OUTSIDE the form so selecting a
     # company triggers a rerun and the form re-renders with that firm's info.
     try:
         profiles = get_latest_company_info()
     except Exception:
         profiles = {}
-    company_choices = [T["new_company"]] + sorted(profiles.keys())
-    chosen_company = st.selectbox(T["returning_customer"], company_choices)
-    pf = profiles.get(chosen_company, {})  # prefill dict; empty for a new company
 
-    # Defaults derived from the chosen company (blank when new)
-    d_firm = chosen_company if chosen_company != T["new_company"] else ""
-    d_requester = pf.get("requester") or ""
-    d_phone = pf.get("phone") or ""
-    d_email = pf.get("email") or ""
-    d_sector_i = _prefill_idx(SECTOR_OPTIONS, pf.get("sector"))
-    d_region_i = _prefill_idx(REGION_OPTIONS, pf.get("region"))
-    d_country_i = _prefill_idx(COUNTRY_OPTIONS, pf.get("country"))
+    # No "new company" option in the list — the picker shows a greyed placeholder
+    # (index=None) until a returning customer is chosen, so "— New / not listed —"
+    # doesn't sit in the box by default. Leaving it on the placeholder == a new
+    # company. None is the "no selection" value (language-independent, so an EN/TR
+    # switch can't desync it).
+    company_choices = sorted(profiles.keys())
+    chosen_company = st.selectbox(
+        T["returning_customer"], company_choices, index=None,
+        placeholder=T["new_company"], key=f"df_company{_suf}")
+
+    # Seed the (keyed) form fields when the chosen company CHANGES. This runs
+    # before the widgets are created — the only point Streamlit allows writing
+    # their session_state. Because the keys are stable, every entered value then
+    # persists across a language switch (the bug we're fixing).
+    # Only treat the choice as a real company if it's actually a known one —
+    # anything else (the placeholder/None, or a browser-desync artifact) is "new",
+    # never a phantom company name.
+    # Streamlit discards a widget's state when it isn't rendered (e.g. you switch to
+    # All Requests and back), which would make these keyed selectboxes fall back to
+    # their FIRST option (İLBANK / Yurt İçi). Re-assert a blank default every render
+    # so a discarded key always comes back as the placeholder. setdefault never
+    # overwrites a value the user (or the prefill below) actually set.
+    for _fk in (f"df_sector{_suf}", f"df_region{_suf}", f"df_country{_suf}"):
+        st.session_state.setdefault(_fk, None)
+
+    real_company = chosen_company if chosen_company in profiles else None
+    # Seed on the FIRST render of this generation too (df_prev_company not set yet),
+    # not only when the company changes.
+    _prevk = f"df_prev_company{_suf}"
+    if _prevk not in st.session_state or chosen_company != st.session_state[_prevk]:
+        st.session_state[_prevk] = chosen_company
+        pf = profiles.get(real_company or "", {})
+        st.session_state[f"df_client_firm{_suf}"] = real_company or ""
+        st.session_state[f"df_requester{_suf}"] = pf.get("requester") or ""
+        st.session_state[f"df_phone{_suf}"] = pf.get("phone") or ""
+        st.session_state[f"df_email{_suf}"] = pf.get("email") or ""
+        st.session_state[f"df_sector{_suf}"] = pf.get("sector") if pf.get("sector") in SECTOR_OPTIONS else None
+        st.session_state[f"df_region{_suf}"] = pf.get("region") if pf.get("region") in REGION_OPTIONS else None
+        st.session_state[f"df_country{_suf}"] = pf.get("country") if pf.get("country") in COUNTRY_OPTIONS else None
 
     st.caption(T["req_note"])
 
     def _req(key):
         return T[key] + " *"
 
-    with st.form("deal_form", clear_on_submit=False):
+    with st.form(f"deal_form{_suf}", clear_on_submit=False):
         col1, col2 = st.columns(2)
 
         with col1:
@@ -267,36 +310,41 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
             st.info(f"{T['adding_for']} **{full_name}**")
 
             quotation_number_input = st.text_input(
-                _req("quotation_number"), value=quotation_prefix(full_name), max_chars=50)
-            category = st.selectbox(_req("category"), CATEGORY_OPTIONS, index=None, placeholder=T["choose"])
-            category_other = st.text_input(T["category_other"], max_chars=50)
-            request_date = st.date_input(_req("request_date"), value=None)
-            deadline_date = st.date_input(T["deadline_date"], value=None)
-            client_firm = st.text_input(_req("client_firm"), value=d_firm, max_chars=200)
-            sector = st.selectbox(_req("sector"), SECTOR_OPTIONS, index=d_sector_i, placeholder=T["choose"])
-            region = st.selectbox(_req("region"), REGION_OPTIONS, index=d_region_i, placeholder=T["choose"])
-            country = st.selectbox(T["country"], COUNTRY_OPTIONS, index=d_country_i, placeholder=T["choose"])
-            requester = st.text_input(_req("requester"), value=d_requester, max_chars=100)
-            phone = st.text_input(T["phone"], value=d_phone, max_chars=30)
-            email = st.text_input(T["email"], value=d_email, max_chars=150)
+                _req("quotation_number"), value=quotation_prefix(full_name),
+                max_chars=50, key=f"df_quotation{_suf}")
+            category = st.selectbox(_req("category"), CATEGORY_OPTIONS, index=None,
+                                    placeholder=T["choose"], key=f"df_category{_suf}")
+            category_other = st.text_input(T["category_other"], max_chars=50, key=f"df_category_other{_suf}")
+            request_date = st.date_input(_req("request_date"), value=None, key=f"df_request_date{_suf}")
+            deadline_date = st.date_input(T["deadline_date"], value=None, key=f"df_deadline_date{_suf}")
+            # Prefill fields (firm/sector/region/country/requester/phone/email):
+            # keyed only, seeded above — no value=/index= (would clash with the
+            # session_state the returning-customer prefill writes).
+            client_firm = st.text_input(_req("client_firm"), max_chars=200, key=f"df_client_firm{_suf}")
+            sector = st.selectbox(_req("sector"), SECTOR_OPTIONS, placeholder=T["choose"], key=f"df_sector{_suf}")
+            region = st.selectbox(_req("region"), REGION_OPTIONS, placeholder=T["choose"], key=f"df_region{_suf}")
+            country = st.selectbox(T["country"], COUNTRY_OPTIONS, placeholder=T["choose"], key=f"df_country{_suf}")
+            requester = st.text_input(_req("requester"), max_chars=100, key=f"df_requester{_suf}")
+            phone = st.text_input(T["phone"], max_chars=30, key=f"df_phone{_suf}")
+            email = st.text_input(T["email"], max_chars=150, key=f"df_email{_suf}")
             st.caption(T["phone_email_hint"])
-            source = st.selectbox(T["source"], SOURCE_OPTIONS, index=None, placeholder=T["choose"])
+            source = st.selectbox(T["source"], SOURCE_OPTIONS, index=None, placeholder=T["choose"], key=f"df_source{_suf}")
 
         with col2:
-            request_summary = st.text_area(T["request_summary"], max_chars=1000)
-            job_status = st.selectbox(_req("job_status"), JOB_STATUS_OPTIONS, index=None, placeholder=T["choose"])
-            expected_close_date = st.date_input(T["expected_close_date"], value=None)
-            quote_status = st.selectbox(_req("quote_status"), ["Teklif verildi", "Teklif verilmedi"], index=None, placeholder=T["choose"])
-            quote_date = st.date_input(T["quote_date"], value=None)
+            request_summary = st.text_area(T["request_summary"], max_chars=1000, key=f"df_request_summary{_suf}")
+            job_status = st.selectbox(_req("job_status"), JOB_STATUS_OPTIONS, index=None, placeholder=T["choose"], key=f"df_job_status{_suf}")
+            expected_close_date = st.date_input(T["expected_close_date"], value=None, key=f"df_expected_close_date{_suf}")
+            quote_status = st.selectbox(_req("quote_status"), ["Teklif verildi", "Teklif verilmedi"], index=None, placeholder=T["choose"], key=f"df_quote_status{_suf}")
+            quote_date = st.date_input(T["quote_date"], value=None, key=f"df_quote_date{_suf}")
             st.caption(T["quote_date_hint"])
-            result_status = st.selectbox(_req("result_status"), STATUS_OPTIONS, index=None, placeholder=T["choose"])
-            contract_date = st.date_input(T["contract_date"], value=None)
+            result_status = st.selectbox(_req("result_status"), STATUS_OPTIONS, index=None, placeholder=T["choose"], key=f"df_result_status{_suf}")
+            contract_date = st.date_input(T["contract_date"], value=None, key=f"df_contract_date{_suf}")
             st.caption(T["contract_date_hint"])
-            cost_value = st.number_input(T["cost_value"], min_value=0.0, step=100.0, value=None)
-            sale_value = st.number_input(T["sale_value"], min_value=0.0, step=100.0, value=None)
-            currency = st.selectbox(T["currency"], CURRENCY_OPTIONS, index=None, placeholder=T["choose"])
-            file_location = st.text_input(T["file_location"], max_chars=500)
-            notes = st.text_area(T["notes"], max_chars=2000)
+            cost_value = st.number_input(T["cost_value"], min_value=0.0, step=100.0, value=None, key=f"df_cost_value{_suf}")
+            sale_value = st.number_input(T["sale_value"], min_value=0.0, step=100.0, value=None, key=f"df_sale_value{_suf}")
+            currency = st.selectbox(T["currency"], CURRENCY_OPTIONS, index=None, placeholder=T["choose"], key=f"df_currency{_suf}")
+            file_location = st.text_input(T["file_location"], max_chars=500, key=f"df_file_location{_suf}")
+            notes = st.text_area(T["notes"], max_chars=2000, key=f"df_notes{_suf}")
 
         submitted = st.form_submit_button(T["save"])
 
@@ -389,4 +437,10 @@ def show_crm_form(role="salesperson", full_name=None, lang="EN"):
                 st.error(f"{T['error_save']} {e}")
                 return
 
-            st.success(f"{T['success']} {salesperson} — **{quotation_number_input.strip()}**")
+            # Carry the success message across the rerun, then bump the form
+            # generation so the next render builds a brand-new (empty) set of
+            # widgets — a genuinely clean page for the next deal.
+            st.session_state["_dealform_msg"] = (
+                f"{T['success']} {salesperson} — **{quotation_number_input.strip()}**")
+            st.session_state["_dealform_gen"] = gen + 1
+            st.rerun()
